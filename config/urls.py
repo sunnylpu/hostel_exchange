@@ -14,6 +14,7 @@ urlpatterns = [
     path("api/v1/", include("apps.exchanges.urls")),
     path("api/v1/matching/", include("apps.matching.urls")),
     path("api/v1/approvals/", include("apps.approvals.urls")),
+    path("api/v1/transfers/", include("apps.transfers.urls")),
 
     # API Documentation (OpenAPI 3)
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
