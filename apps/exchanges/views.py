@@ -9,10 +9,13 @@ from apps.exchanges.serializers import (
     ExchangeProposalSerializer
 )
 from apps.exchanges.services.request_service import RequestLifecycleService
+from apps.exchanges.services.proposal_service import ProposalConsentService
 from apps.core.exceptions import (
     ActiveRequestConflictException,
     PolicyViolationException,
     RequestLockedException,
+    ProposalExpiredException,
+    UnauthorizedParticipantException,
     P04BaseException
 )
 
@@ -141,3 +144,55 @@ class StudentExchangeRequestDetailView(views.APIView):
             return Response({"error": "REQUEST_LOCKED", "detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         except P04BaseException as exc:
             return Response({"error": "WITHDRAWAL_FAILED", "detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class StudentProposalsView(views.APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    @extend_schema(
+        summary="List exchange proposals involving the authenticated student",
+        responses={200: ExchangeProposalSerializer(many=True)}
+    )
+    def get(self, request):
+        proposals = ExchangeProposal.objects.filter(
+            participants__student=request.user
+        ).distinct().prefetch_related(
+            "participants", "participants__from_bed", "participants__to_bed",
+            "participants__student"
+        )
+        serializer = ExchangeProposalSerializer(proposals, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+class ProposalDecisionView(views.APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    @extend_schema(
+        summary="Submit student decision (ACCEPT or DECLINE) for a proposal (Module M4)",
+        request={"application/json": {"type": "object", "properties": {"decision": {"type": "string", "enum": ["ACCEPT", "DECLINE"]}}, "required": ["decision"]}},
+        responses={
+            200: ExchangeProposalSerializer,
+            400: OpenApiResponse(description="Bad Request / Invalid decision"),
+            403: OpenApiResponse(description="Forbidden: User not a participant"),
+            410: OpenApiResponse(description="Gone: Proposal has expired"),
+        }
+    )
+    def post(self, request, pk):
+        decision = request.data.get("decision")
+        if not decision:
+            return Response({"error": "MISSING_DECISION", "detail": "Decision is required ('ACCEPT' or 'DECLINE')."}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            proposal = ProposalConsentService.record_decision(
+                proposal_id=str(pk),
+                student=request.user,
+                decision=decision
+            )
+            return Response(ExchangeProposalSerializer(proposal).data, status=status.HTTP_200_OK)
+        except ProposalExpiredException as exc:
+            return Response({"error": "PROPOSAL_EXPIRED", "detail": str(exc)}, status=status.HTTP_410_GONE)
+        except UnauthorizedParticipantException as exc:
+            return Response({"error": "UNAUTHORIZED_PARTICIPANT", "detail": str(exc)}, status=status.HTTP_403_FORBIDDEN)
+        except P04BaseException as exc:
+            return Response({"error": "DECISION_ERROR", "detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+

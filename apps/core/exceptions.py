@@ -20,6 +20,14 @@ class RequestLockedException(P04BaseException):
     """Raised when attempting to modify/withdraw a request locked in a proposal (HTTP 400)."""
     pass
 
+class ProposalExpiredException(P04BaseException):
+    """Raised when attempting to act on an expired proposal (HTTP 410 Gone)."""
+    pass
+
+class UnauthorizedParticipantException(P04BaseException):
+    """Raised when an unauthorized user attempts to vote or act on a proposal (HTTP 403 Forbidden)."""
+    pass
+
 class ConcurrencyConflictException(P04BaseException):
     """Raised when an overlapping proposal or allocation state change conflicts with execution."""
     pass
