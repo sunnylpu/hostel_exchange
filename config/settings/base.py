@@ -34,6 +34,8 @@ LOCAL_APPS = [
     "apps.inventory",
     "apps.integrations",
     "apps.policy",
+    "apps.exchanges",
+    "apps.matching",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS

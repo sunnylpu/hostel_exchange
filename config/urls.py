@@ -10,6 +10,10 @@ urlpatterns = [
     path("health", health_check, name="health_check"),
     path("ready", readiness_check, name="readiness_check"),
 
+    # REST APIs (v1)
+    path("api/v1/", include("apps.exchanges.urls")),
+    path("api/v1/matching/", include("apps.matching.urls")),
+
     # API Documentation (OpenAPI 3)
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
