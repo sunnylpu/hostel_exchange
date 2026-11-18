@@ -1,0 +1,292 @@
+{% extends "base.html" %}
+
+{% block title %}Warden Approval Console — Hostel Room Exchange{% endblock %}
+
+{% block content %}
+<div class="space-y-6" x-data="{ selectedProposal: null, actionType: null, remarks: '', modalOpen: false }">
+
+    <!-- Top Banner: Warden Scope Information -->
+    <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+            <div class="flex items-center gap-2">
+                <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+                    Warden Approval Console
+                </h1>
+                <span class="px-2.5 py-0.5 text-xs font-bold rounded-md bg-brand-50 text-brand-700 border border-brand-200">
+                    {{ approver.get_role_display }}
+                </span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1">
+                {% if approver.role == "CHIEF_WARDEN" %}
+                Authority Scope: <strong class="text-slate-800">Campus-Wide (Intra-Hostel & Cross-Hostel Swaps)</strong>
+                {% elif approver.warden_profile.assigned_hostel %}
+                Assigned Hostel Scope: <strong class="text-slate-800">{{ approver.warden_profile.assigned_hostel.name }} ({{ approver.warden_profile.assigned_hostel.code }})</strong>
+                {% else %}
+                Administrative Scope: <strong class="text-slate-800">Full Access (Dean / Admin)</strong>
+                {% endif %}
+            </p>
+        </div>
+
+        <div class="flex items-center gap-3">
+            <div class="px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-center">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Pending Queue</span>
+                <span class="text-xl font-black {% if pending_count > 0 %}text-amber-600{% else %}text-slate-700{% endif %}">
+                    {{ pending_count }}
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scoped Proposal Queue -->
+    {% if scoped_proposals %}
+    <div class="space-y-6">
+        {% for p in scoped_proposals %}
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+            <!-- Header bar of proposal card -->
+            <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/50">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="px-2.5 py-1 text-xs font-black tracking-wider uppercase rounded-md bg-brand-100 text-brand-800">
+                        Proposal #{{ p.id|stringformat:".8s" }}
+                    </span>
+                    <span class="px-2.5 py-1 text-xs font-bold rounded-md bg-purple-100 text-purple-800">
+                        {{ p.cycle_length }}-Party Cycle
+                    </span>
+                    {% if p.is_cross_hostel %}
+                    <span class="px-2.5 py-1 text-xs font-bold rounded-md bg-amber-100 text-amber-800">
+                        Cross-Hostel Swap (Chief Warden Mandate)
+                    </span>
+                    {% else %}
+                    <span class="px-2.5 py-1 text-xs font-bold rounded-md bg-emerald-100 text-emerald-800">
+                        Intra-Hostel Swap ({{ p.single_hostel.code }})
+                    </span>
+                    {% endif %}
+                </div>
+
+                <div class="text-xs text-slate-500 font-medium">
+                    Consensus Achieved • Score: <span class="font-bold text-slate-800">{{ p.score|floatformat:1 }}</span>
+                </div>
+            </div>
+
+            <!-- Content Area: Left Cycle Visualizer, Right Participant Table -->
+            <div class="p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+
+                <!-- Interactive SVG Directed Cycle Visualizer (Cols 1-5) -->
+                <div class="lg:col-span-5 flex flex-col items-center justify-center p-4 bg-slate-50 rounded-xl border border-slate-200/80">
+                    <div class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
+                        Directed Rotation Graph ($S_1 \to S_2 \dots \to S_k \to S_1$)
+                    </div>
+
+                    <div class="w-full max-w-[320px] aspect-square relative flex items-center justify-center">
+                        <svg viewBox="0 0 360 320" class="w-full h-full overflow-visible" aria-label="Directed cycle diagram showing student room transfer rotation">
+                            <defs>
+                                <marker id="arrow-{{ p.id }}" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                    <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#2563eb" />
+                                </marker>
+                            </defs>
+
+                            <!-- Directed Curved Edges with Arrows -->
+                            {% for edge in p.svg_edges %}
+                            <path d="{{ edge.path }}"
+                                  fill="none"
+                                  stroke="#2563eb"
+                                  stroke-width="2.5"
+                                  stroke-dasharray="4,2"
+                                  marker-end="url(#arrow-{{ p.id }})"
+                                  class="transition-all hover:stroke-brand-900 hover:stroke-width-3" />
+                            {% endfor %}
+
+                            <!-- Participant Nodes -->
+                            {% for node in p.svg_nodes %}
+                            <g class="cursor-pointer group" tabindex="0" role="button" aria-label="Student {{ node.student }}: moves from {{ node.from_room }} to {{ node.to_room }}">
+                                <!-- Circle Background -->
+                                <circle cx="{{ node.x }}" cy="{{ node.y }}" r="20"
+                                        class="fill-white stroke-brand-600 stroke-2 group-hover:fill-brand-50 group-hover:stroke-brand-800 transition-colors shadow" />
+                                <!-- Avatar initial text -->
+                                <text x="{{ node.x }}" y="{{ node.y }}" dy="4" text-anchor="middle"
+                                      class="font-black text-xs fill-brand-800 pointer-events-none">
+                                    S{{ node.idx }}
+                                </text>
+                                <!-- Student Username label below/above -->
+                                <text x="{{ node.label_x }}" y="{{ node.label_y }}" text-anchor="middle"
+                                      class="font-bold text-[11px] fill-slate-700 pointer-events-none">
+                                    {{ node.student }}
+                                </text>
+                            </g>
+                            {% endfor %}
+                        </svg>
+                    </div>
+
+                    <span class="text-[10px] text-slate-400 mt-2 text-center">
+                        Pure vector SVG graph • Arrows indicate bed transfer direction
+                    </span>
+                </div>
+
+                <!-- Participant Matrix Table (Cols 6-12) -->
+                <div class="lg:col-span-7 space-y-4">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs border border-slate-200 rounded-lg overflow-hidden">
+                            <thead class="bg-slate-100 text-slate-700 font-bold uppercase tracking-wider text-[10px]">
+                                <tr>
+                                    <th class="p-2.5">Participant</th>
+                                    <th class="p-2.5">From Bed</th>
+                                    <th class="p-2.5">To Proposed Bed</th>
+                                    <th class="p-2.5 text-center">Vote</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-200 bg-white">
+                                {% for part in p.participants.all %}
+                                <tr class="hover:bg-slate-50">
+                                    <td class="p-2.5 font-bold text-slate-900">
+                                        {{ part.student.username }}
+                                        <span class="block text-[10px] text-slate-500 font-normal">
+                                            {{ part.student.registration_number|default:"-" }}
+                                        </span>
+                                    </td>
+                                    <td class="p-2.5 text-slate-600">
+                                        <span class="font-bold text-slate-800">{{ part.from_bed.room.block.hostel.code }} R-{{ part.from_bed.room.room_number }}</span>
+                                        <span class="block text-[10px] text-slate-400">Bed {{ part.from_bed.bed_code }}</span>
+                                    </td>
+                                    <td class="p-2.5 text-emerald-700 font-medium">
+                                        <span class="font-bold">{{ part.to_bed.room.block.hostel.code }} R-{{ part.to_bed.room.room_number }}</span>
+                                        <span class="block text-[10px] text-emerald-600">Bed {{ part.to_bed.bed_code }}</span>
+                                    </td>
+                                    <td class="p-2.5 text-center">
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                                            ✓ ACCEPTED
+                                        </span>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Approval Action Buttons -->
+                    <div class="flex flex-wrap items-center justify-end gap-3 pt-3 border-t border-slate-100">
+                        <button type="button"
+                                @click="selectedProposal = '{{ p.id }}'; actionType = 'REJECT'; modalOpen = true; remarks = ''"
+                                class="px-4 py-2 text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition-colors">
+                            ✕ Reject Proposal
+                        </button>
+
+                        <button type="button"
+                                @click="selectedProposal = '{{ p.id }}'; actionType = 'APPROVE'; modalOpen = true; remarks = ''"
+                                class="px-5 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-sm transition-colors">
+                            ✓ Approve & Execute Swap
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <!-- Empty Queue State -->
+    <div class="bg-white rounded-2xl p-10 text-center border border-slate-200 shadow-xs">
+        <div class="w-12 h-12 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto mb-3 text-xl font-bold">
+            ✓
+        </div>
+        <h2 class="text-base font-bold text-slate-900 mb-1">Approval Queue Clean</h2>
+        <p class="text-xs text-slate-500 max-w-sm mx-auto">
+            There are currently no proposals pending your warden approval. New proposals will automatically appear here once 100% of cycle participants vote to accept.
+        </p>
+    </div>
+    {% endif %}
+
+    <!-- Action Drawer / Modal (Approve or Reject with Mandatory Remarks) -->
+    <div x-show="modalOpen" x-cloak class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+            <div class="flex justify-between items-center mb-3">
+                <h3 class="text-lg font-bold text-slate-900" x-text="actionType === 'APPROVE' ? 'Confirm Administrative Approval' : 'Reject Swap Proposal'"></h3>
+                <button type="button" @click="modalOpen = false" class="text-slate-400 hover:text-slate-600 font-bold text-xl">&times;</button>
+            </div>
+
+            <p class="text-xs text-slate-600 mb-4" x-show="actionType === 'APPROVE'">
+                Approving this proposal will trigger the atomic swap executor, update P03 bed occupancies across all participants, and generate signed vector PDF transfer orders with SHA-256 verification hashes.
+            </p>
+            <p class="text-xs text-slate-600 mb-4" x-show="actionType === 'REJECT'">
+                Rejecting will cancel this proposal and restore all non-fault participants' requests back to the OPEN pool.
+            </p>
+
+            <form method="post" action="{% url 'ui_warden_console' %}" class="space-y-4">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="approval_action">
+                <input type="hidden" name="proposal_id" :value="selectedProposal">
+                <input type="hidden" name="decision" :value="actionType">
+
+                <div>
+                    <label for="remarks" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                        Administrative Remarks (Mandatory, min 5 chars)
+                    </label>
+                    <textarea id="remarks" name="remarks" rows="3" required x-model="remarks"
+                              placeholder="e.g. Approved per Section 3.2.5 institutional guidelines. Verified room readiness."
+                              class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 text-xs focus:ring-2 focus:ring-brand-600"></textarea>
+                    <div class="text-[10px] text-right mt-1 text-slate-400" :class="{'text-rose-500 font-bold': remarks.length < 5}">
+                        Characters: <span x-text="remarks.length"></span> / 5 min
+                    </div>
+                </div>
+
+                <div class="p-3 bg-blue-50 rounded-lg border border-blue-200 text-[11px] text-blue-800">
+                    ℹ️ Pre-approval verification: System automatically re-checks ERP fees and disciplinary standing before committing database updates.
+                </div>
+
+                <div class="flex justify-end gap-3 pt-2">
+                    <button type="button" @click="modalOpen = false"
+                            class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg">
+                        Cancel
+                    </button>
+                    <button type="submit" :disabled="remarks.length < 5"
+                            :class="actionType === 'APPROVE' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'"
+                            class="px-5 py-2 text-xs font-bold text-white rounded-lg shadow-sm disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+                        Confirm & Process
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Recent Decisions Log -->
+    {% if recent_approvals %}
+    <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs">
+        <h2 class="text-base font-bold text-slate-900 mb-4 flex items-center gap-2">
+            <svg class="w-5 h-5 text-brand-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+            Recent Warden Decisions
+        </h2>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs border border-slate-200 rounded-lg overflow-hidden">
+                <thead class="bg-slate-100 text-slate-700 font-bold uppercase tracking-wider text-[10px]">
+                    <tr>
+                        <th class="p-2.5">Date & Time</th>
+                        <th class="p-2.5">Proposal ID</th>
+                        <th class="p-2.5">Approver</th>
+                        <th class="p-2.5">Decision</th>
+                        <th class="p-2.5">Remarks</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 bg-white">
+                    {% for r in recent_approvals %}
+                    <tr class="hover:bg-slate-50">
+                        <td class="p-2.5 text-slate-500 whitespace-nowrap">{{ r.created_at|date:"M d, Y H:i" }}</td>
+                        <td class="p-2.5 font-mono font-bold text-slate-800">#{{ r.proposal.id|stringformat:".8s" }}</td>
+                        <td class="p-2.5 font-medium text-slate-900">{{ r.approver.username }} ({{ r.approver.get_role_display }})</td>
+                        <td class="p-2.5">
+                            {% if r.decision == "APPROVE" %}
+                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">APPROVED</span>
+                            {% else %}
+                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800">REJECTED</span>
+                            {% endif %}
+                        </td>
+                        <td class="p-2.5 text-slate-600 italic">{{ r.remarks }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}

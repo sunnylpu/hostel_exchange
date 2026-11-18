@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="{{ LANGUAGE_CODE|default:'en' }}" class="h-full bg-slate-50">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Hostel Room Exchange Platform (P04){% endblock %}</title>
+    <!-- Tailwind CSS (CDN) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Alpine.js -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            800: '#1e40af',
+                            900: '#1e3a8a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        [x-cloak] { display: none !important; }
+    </style>
+    {% block extra_head %}{% endblock %}
+</head>
+<body class="h-full flex flex-col font-sans text-slate-800 antialiased" x-data="{ mobileMenuOpen: false }">
+    <!-- Accessible Skip Link (WCAG 2.2 AA) -->
+    <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:bg-brand-700 focus:text-white focus:rounded-md">
+        Skip to main content
+    </a>
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center">
+                    <a href="/" class="flex items-center space-x-3 text-brand-900 focus:outline-none focus:ring-2 focus:ring-brand-600 rounded-md p-1">
+                        <div class="w-10 h-10 rounded-lg bg-brand-700 flex items-center justify-center text-white font-bold text-xl shadow">
+                            P04
+                        </div>
+                        <div>
+                            <span class="text-base sm:text-lg font-bold tracking-tight block leading-tight">Hostel Exchange</span>
+                            <span class="text-xs text-slate-500 font-medium hidden sm:block">EduRev Multi-Party Swap Platform</span>
+                        </div>
+                    </a>
+
+                    <!-- Desktop Nav Links -->
+                    {% if user.is_authenticated %}
+                    <nav class="hidden md:ml-8 md:flex md:space-x-4" aria-label="Main Navigation">
+                        {% if user.role == "STUDENT" %}
+                        <a href="{% url 'ui_student_dashboard' %}" class="px-3 py-2 text-sm font-semibold rounded-md text-brand-700 bg-brand-50">
+                            Student Dashboard
+                        </a>
+                        {% endif %}
+
+                        {% if user.role in "HOSTEL_WARDEN,CHIEF_WARDEN" or user.is_staff %}
+                        <a href="{% url 'ui_warden_console' %}" class="px-3 py-2 text-sm font-semibold rounded-md text-slate-700 hover:text-brand-700 hover:bg-slate-100">
+                            Warden Console
+                        </a>
+                        {% endif %}
+
+                        {% if user.role in "HOSTEL_ADMIN,DEAN_SW,CHIEF_WARDEN" or user.is_superuser %}
+                        <a href="{% url 'ui_admin_portal' %}" class="px-3 py-2 text-sm font-semibold rounded-md text-slate-700 hover:text-brand-700 hover:bg-slate-100">
+                            Analytics & Policy
+                        </a>
+                        {% endif %}
+
+                        <a href="/api/docs/" target="_blank" class="px-3 py-2 text-sm font-medium rounded-md text-slate-500 hover:text-slate-800">
+                            API Docs ↗
+                        </a>
+                    </nav>
+                    {% endif %}
+                </div>
+
+                <!-- Right Side Profile / Auth -->
+                <div class="flex items-center space-x-3">
+                    {% if user.is_authenticated %}
+                    <div class="hidden sm:flex flex-col text-right">
+                        <span class="text-sm font-bold text-slate-900 leading-tight">{{ user.username }}</span>
+                        <span class="text-xs text-brand-700 font-medium">{{ user.get_role_display }}</span>
+                    </div>
+                    <a href="{% url 'ui_logout' %}" class="inline-flex items-center px-3 py-1.5 border border-slate-300 text-xs font-semibold rounded-md text-slate-700 bg-white hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-brand-600">
+                        Sign Out
+                    </a>
+                    {% else %}
+                    <a href="{% url 'ui_login' %}" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-brand-700 hover:bg-brand-800 focus:outline-none focus:ring-2 focus:ring-brand-600">
+                        Sign In
+                    </a>
+                    {% endif %}
+
+                    <!-- Mobile Menu Button -->
+                    <div class="md:hidden flex items-center">
+                        <button type="button" @click="mobileMenuOpen = !mobileMenuOpen" aria-label="Toggle mobile menu" class="p-2 rounded-md text-slate-500 hover:text-slate-700 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-600">
+                            <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mobile Drawer -->
+        <div x-show="mobileMenuOpen" x-cloak class="md:hidden border-t border-slate-200 bg-white px-4 pt-2 pb-3 space-y-1">
+            {% if user.is_authenticated %}
+                <div class="pb-2 border-b border-slate-100 mb-2">
+                    <span class="block text-sm font-bold text-slate-900">{{ user.username }}</span>
+                    <span class="block text-xs text-brand-700">{{ user.get_role_display }}</span>
+                </div>
+                {% if user.role == "STUDENT" %}
+                <a href="{% url 'ui_student_dashboard' %}" class="block px-3 py-2 text-base font-semibold text-brand-700 rounded-md bg-brand-50">Student Dashboard</a>
+                {% endif %}
+                {% if user.role in "HOSTEL_WARDEN,CHIEF_WARDEN" or user.is_staff %}
+                <a href="{% url 'ui_warden_console' %}" class="block px-3 py-2 text-base font-medium text-slate-700 hover:bg-slate-100 rounded-md">Warden Console</a>
+                {% endif %}
+                {% if user.role in "HOSTEL_ADMIN,DEAN_SW,CHIEF_WARDEN" or user.is_superuser %}
+                <a href="{% url 'ui_admin_portal' %}" class="block px-3 py-2 text-base font-medium text-slate-700 hover:bg-slate-100 rounded-md">Analytics & Policy</a>
+                {% endif %}
+            {% else %}
+                <a href="{% url 'ui_login' %}" class="block px-3 py-2 text-base font-medium text-brand-700 hover:bg-brand-50 rounded-md">Sign In</a>
+            {% endif %}
+        </div>
+    </header>
+
+    <!-- Global Flash Messages -->
+    {% if messages %}
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4 w-full">
+        {% for message in messages %}
+        <div class="p-4 mb-3 rounded-lg text-sm font-medium flex items-center justify-between shadow-sm {% if message.tags == 'error' %}bg-rose-50 text-rose-800 border border-rose-200{% elif message.tags == 'success' %}bg-emerald-50 text-emerald-800 border border-emerald-200{% else %}bg-blue-50 text-blue-800 border border-blue-200{% endif %}">
+            <span>{{ message }}</span>
+            <button type="button" onclick="this.parentElement.remove()" class="text-slate-400 hover:text-slate-600 font-bold">&times;</button>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Main Content Block -->
+    <main id="main-content" class="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 w-full">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-6 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row justify-between items-center text-xs text-slate-500 gap-2">
+            <div>
+                © 2026 Lovely Professional University. Course INT253 Continuous Assessment 3.
+            </div>
+            <div class="flex items-center space-x-4">
+                <span>Standard: IEEE 830 / EduRev CES</span>
+                <span>•</span>
+                <span>Track P (Django 5.x + PostgreSQL)</span>
+            </div>
+        </div>
+    </footer>
+
+    {% block extra_scripts %}{% endblock %}
+</body>
+</html>

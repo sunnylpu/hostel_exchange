@@ -1,0 +1,309 @@
+{% extends "base.html" %}
+
+{% block title %}Executive Analytics & Policy Portal — Hostel Exchange{% endblock %}
+
+{% block content %}
+<div class="space-y-6" x-data="{ policyModalOpen: false }">
+
+    <!-- Top Banner: Executive Overview & One-Click P03 Export -->
+    <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+            <div class="flex items-center gap-2">
+                <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+                    Executive Analytics & Governance
+                </h1>
+                <span class="px-2.5 py-0.5 text-xs font-bold rounded-md bg-amber-50 text-amber-800 border border-amber-200">
+                    EduRev Module M7
+                </span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1">
+                Real-time operational KPIs, multi-party cycle analytics, demand heatmap, and DPDP Act audit trail.
+            </p>
+        </div>
+
+        <!-- P03 Export Buttons -->
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="/api/v1/analytics/export/demand-matrix/?export_format=json" target="_blank"
+               class="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-bold transition-colors">
+                <span>📥 Export P03 JSON</span>
+            </a>
+            <a href="/api/v1/analytics/export/demand-matrix/?export_format=csv" target="_blank"
+               class="inline-flex items-center gap-1.5 px-3 py-2 bg-brand-700 hover:bg-brand-800 text-white rounded-lg text-xs font-bold transition-colors shadow-xs">
+                <span>📊 Export P03 CSV</span>
+            </a>
+            <button type="button" @click="policyModalOpen = true"
+                    class="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition-colors shadow-xs">
+                <span>⚙️ Edit Policy Rules</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Executive KPI Metric Cards (8-grid / 4-grid) -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Total Requests</span>
+            <span class="text-2xl font-black text-slate-900 mt-1 block">{{ kpi.requests.total }}</span>
+            <span class="text-[11px] text-brand-700 font-semibold">{{ kpi.requests.open }} open in pool</span>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Completed Swaps</span>
+            <span class="text-2xl font-black text-emerald-600 mt-1 block">{{ kpi.requests.completed }}</span>
+            <span class="text-[11px] text-slate-500 font-medium">Beds transferred</span>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Match Success Rate</span>
+            <span class="text-2xl font-black text-brand-700 mt-1 block">{{ kpi.requests.success_rate_percent }}%</span>
+            <span class="text-[11px] text-slate-500 font-medium">Of total intake</span>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Proposals Formed</span>
+            <span class="text-2xl font-black text-purple-700 mt-1 block">{{ kpi.proposals.total }}</span>
+            <span class="text-[11px] text-slate-500 font-medium">{{ kpi.proposals.executed }} committed</span>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Proposal Execution</span>
+            <span class="text-2xl font-black text-indigo-700 mt-1 block">{{ kpi.proposals.execution_rate_percent }}%</span>
+            <span class="text-[11px] text-slate-500 font-medium">Consensus conversion</span>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Warden Avg SLA</span>
+            <span class="text-2xl font-black text-amber-600 mt-1 block">{{ sla.average_turnaround_hours }}h</span>
+            <span class="text-[11px] text-slate-500 font-medium">Target: &lt; 48 hours</span>
+        </div>
+    </div>
+
+    <!-- Dynamic Chart Visualizations (Chart.js) -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Swap Volume Breakdown -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
+            <h2 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Request Lifecycle Breakdown</h2>
+            <div class="relative h-56 w-full flex items-center justify-center">
+                <canvas id="volumeChart"></canvas>
+            </div>
+            <div class="text-[10px] text-slate-400 text-center mt-2">Active pool vs terminal request distribution</div>
+        </div>
+
+        <!-- Cycle Length Distribution -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
+            <h2 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Multi-Party Cycle Sizes ($k \in [2, 5]$)</h2>
+            <div class="relative h-56 w-full flex items-center justify-center">
+                <canvas id="cycleChart"></canvas>
+            </div>
+            <div class="text-[10px] text-slate-400 text-center mt-2">2-way direct vs 3-way, 4-way, 5-way rotation chains</div>
+        </div>
+
+        <!-- Demand Heatmap -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
+            <h2 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Top Requested Hostels</h2>
+            <div class="relative h-56 w-full flex items-center justify-center">
+                <canvas id="demandChart"></canvas>
+            </div>
+            <div class="text-[10px] text-slate-400 text-center mt-2">Ranked preference frequency from student requests</div>
+        </div>
+    </div>
+
+    <!-- Policy Rules Configuration Modal -->
+    <div x-show="policyModalOpen" x-cloak class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+            <div class="flex justify-between items-center mb-3">
+                <h3 class="text-lg font-bold text-slate-900">Institutional Policy Rules</h3>
+                <button type="button" @click="policyModalOpen = false" class="text-slate-400 hover:text-slate-600 font-bold text-xl">&times;</button>
+            </div>
+            <p class="text-xs text-slate-500 mb-4">
+                Changes take effect immediately across all graph algorithms and policy evaluations without server restart.
+            </p>
+
+            <form method="post" action="{% url 'ui_admin_portal' %}" class="space-y-4">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="update_policy">
+
+                <div>
+                    <label for="cooling_off_days" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                        Cooling-Off Period (Days)
+                    </label>
+                    <input type="number" id="cooling_off_days" name="cooling_off_days" value="{{ policy.cooling_off_days }}" min="0" max="180" required
+                           class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 text-xs focus:ring-2 focus:ring-brand-600">
+                    <span class="text-[10px] text-slate-400">Minimum days resident must occupy room before requesting exchange.</span>
+                </div>
+
+                <div>
+                    <label for="proposal_ttl_hours" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                        Proposal Voting TTL (Hours)
+                    </label>
+                    <input type="number" id="proposal_ttl_hours" name="proposal_ttl_hours" value="{{ policy.proposal_ttl_hours }}" min="1" max="168" required
+                           class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 text-xs focus:ring-2 focus:ring-brand-600">
+                    <span class="text-[10px] text-slate-400">Time window for 100% all-or-nothing participant voting.</span>
+                </div>
+
+                <div>
+                    <label for="max_chain_length" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                        Max Rotation Chain Length ($k$)
+                    </label>
+                    <input type="number" id="max_chain_length" name="max_chain_length" value="{{ policy.max_chain_length }}" min="2" max="5" required
+                           class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 text-xs focus:ring-2 focus:ring-brand-600">
+                    <span class="text-[10px] text-slate-400">Depth bound for cycle detection graph traversal (2 to 5).</span>
+                </div>
+
+                <div class="flex justify-end gap-3 pt-3 border-t border-slate-100">
+                    <button type="button" @click="policyModalOpen = false" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg">
+                        Cancel
+                    </button>
+                    <button type="submit" class="px-5 py-2 text-xs font-bold text-white bg-brand-700 hover:bg-brand-800 rounded-lg shadow-sm">
+                        Save Policy Rules
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Searchable DPDP Act 2023 Tamper-Proof Audit Trail -->
+    <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div>
+                <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                    <svg class="w-5 h-5 text-brand-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                    </svg>
+                    Append-Only Governance Audit Trail
+                </h2>
+                <p class="text-xs text-slate-500">
+                    DPDP Act 2023 compliant: PII redacted, ORM immutable, statutory 7-year retention.
+                </p>
+            </div>
+
+            <!-- Action Filter Dropdown -->
+            <form method="get" action="{% url 'ui_admin_portal' %}" class="flex items-center gap-2">
+                <select name="action_filter" onchange="this.form.submit()"
+                        class="px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs font-medium text-slate-700 focus:ring-2 focus:ring-brand-600">
+                    <option value="">All Actions ({{ recent_audits|length }})</option>
+                    {% for code, label in audit_actions %}
+                    <option value="{{ code }}" {% if selected_action_filter == code %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+                {% if selected_action_filter %}
+                <a href="{% url 'ui_admin_portal' %}" class="text-xs font-bold text-slate-500 hover:text-slate-800">Clear</a>
+                {% endif %}
+            </form>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs border border-slate-200 rounded-lg overflow-hidden">
+                <thead class="bg-slate-100 text-slate-700 font-bold uppercase tracking-wider text-[10px]">
+                    <tr>
+                        <th class="p-2.5">Recorded At</th>
+                        <th class="p-2.5">Actor</th>
+                        <th class="p-2.5">Action</th>
+                        <th class="p-2.5">Target Entity</th>
+                        <th class="p-2.5">Sanitized Payload</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 bg-white">
+                    {% for entry in recent_audits %}
+                    <tr class="hover:bg-slate-50">
+                        <td class="p-2.5 text-slate-500 whitespace-nowrap">{{ entry.recorded_at|date:"M d, Y H:i:s" }}</td>
+                        <td class="p-2.5 font-bold text-slate-900">{{ entry.actor.username|default:"System Engine" }}</td>
+                        <td class="p-2.5">
+                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-800">
+                                {{ entry.get_action_display }}
+                            </span>
+                        </td>
+                        <td class="p-2.5 font-mono text-[11px] text-slate-600">{{ entry.target_model }} #{{ entry.target_id|stringformat:".8s" }}</td>
+                        <td class="p-2.5 font-mono text-[10px] text-slate-500 max-w-xs truncate" title="{{ entry.changes_payload }}">
+                            {{ entry.changes_payload }}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="p-4 text-center text-slate-400 italic">No audit records found matching criteria.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        const volumeData = {{ chart_volume_json|safe }};
+        const cycleData = {{ chart_cycle_json|safe }};
+        const demandData = {{ chart_demand_json|safe }};
+
+        // 1. Volume Breakdown Chart
+        const ctxVolume = document.getElementById('volumeChart');
+        if (ctxVolume) {
+            new Chart(ctxVolume, {
+                type: 'bar',
+                data: {
+                    labels: volumeData.labels,
+                    datasets: [{
+                        label: 'Requests',
+                        data: volumeData.values,
+                        backgroundColor: ['#3b82f6', '#8b5cf6', '#10b981', '#f43f5e', '#64748b'],
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+                }
+            });
+        }
+
+        // 2. Cycle Length Doughnut
+        const ctxCycle = document.getElementById('cycleChart');
+        if (ctxCycle) {
+            new Chart(ctxCycle, {
+                type: 'doughnut',
+                data: {
+                    labels: cycleData.labels,
+                    datasets: [{
+                        data: cycleData.values,
+                        backgroundColor: ['#2563eb', '#7c3aed', '#059669', '#d97706'],
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 10 } } } }
+                }
+            });
+        }
+
+        // 3. Demand Heatmap
+        const ctxDemand = document.getElementById('demandChart');
+        if (ctxDemand) {
+            new Chart(ctxDemand, {
+                type: 'bar',
+                data: {
+                    labels: demandData.labels.length > 0 ? demandData.labels : ['No Target Data'],
+                    datasets: [{
+                        label: 'Demand Count',
+                        data: demandData.values.length > 0 ? demandData.values : [0],
+                        backgroundColor: '#f59e0b',
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { x: { beginAtZero: true, ticks: { stepSize: 1 } } }
+                }
+            });
+        }
+    });
+</script>
+{% endblock %}
