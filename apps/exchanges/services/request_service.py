@@ -5,6 +5,8 @@ from apps.inventory.models import BedOccupancy, Room
 from apps.inventory.adapters import P03InventoryAdapter
 from apps.policy.services import PolicyEngine
 from apps.exchanges.models import ExchangeRequest, ExchangeRequestStatus, ReasonCategory
+from apps.analytics.services.audit_service import AuditLogger
+from apps.analytics.models import AuditAction
 from apps.core.exceptions import (
     P04BaseException,
     ActiveRequestConflictException,
@@ -79,6 +81,13 @@ class RequestLifecycleService:
             status=ExchangeRequestStatus.OPEN
         )
 
+        AuditLogger.log_event(
+            action=AuditAction.REQUEST_CREATED,
+            actor=student,
+            target_instance=request_obj,
+            changes={"target_hostel_ids": target_hostel_ids, "target_room_types": target_room_types, "reason": reason_category}
+        )
+
         return request_obj
 
     @classmethod
@@ -139,6 +148,14 @@ class RequestLifecycleService:
             req.notes = notes
 
         req.save()
+
+        AuditLogger.log_event(
+            action=AuditAction.REQUEST_MODIFIED,
+            actor=student,
+            target_instance=req,
+            changes={"notes": notes, "target_room_types": req.target_room_types}
+        )
+
         return req
 
     @classmethod
@@ -156,6 +173,13 @@ class RequestLifecycleService:
 
         req.status = ExchangeRequestStatus.WITHDRAWN
         req.save()
+
+        AuditLogger.log_event(
+            action=AuditAction.REQUEST_WITHDRAWN,
+            actor=student,
+            target_instance=req
+        )
+
         return req
 
     @classmethod

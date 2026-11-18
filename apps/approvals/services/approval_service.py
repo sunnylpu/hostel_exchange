@@ -9,6 +9,8 @@ from apps.exchanges.models import (
     ExchangeRequestStatus
 )
 from apps.approvals.models import ApprovalRecord, ApprovalDecision
+from apps.analytics.services.audit_service import AuditLogger
+from apps.analytics.models import AuditAction
 from apps.integrations.erp_client import ERPClient
 from apps.core.exceptions import (
     P04BaseException,
@@ -154,6 +156,14 @@ class ApprovalRoutingService:
                     remarks=clean_remarks,
                     is_cross_hostel=is_cross_hostel
                 )
+
+                AuditLogger.log_event(
+                    action=AuditAction.WARDEN_REJECTED,
+                    actor=approver,
+                    target_instance=proposal,
+                    changes={"remarks": clean_remarks, "is_cross_hostel": is_cross_hostel}
+                )
+
                 return proposal, record
 
             elif clean_decision == ApprovalDecision.APPROVE:
@@ -186,4 +196,12 @@ class ApprovalRoutingService:
                     remarks=clean_remarks,
                     is_cross_hostel=is_cross_hostel
                 )
+
+                AuditLogger.log_event(
+                    action=AuditAction.WARDEN_APPROVED,
+                    actor=approver,
+                    target_instance=proposal,
+                    changes={"remarks": clean_remarks, "is_cross_hostel": is_cross_hostel}
+                )
+
                 return proposal, record

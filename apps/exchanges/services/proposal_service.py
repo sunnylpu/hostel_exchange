@@ -9,6 +9,8 @@ from apps.exchanges.models import (
     ParticipantDecision,
     ExchangeRequestStatus
 )
+from apps.analytics.services.audit_service import AuditLogger
+from apps.analytics.models import AuditAction
 from apps.core.exceptions import (
     P04BaseException,
     ProposalExpiredException,
@@ -80,11 +82,25 @@ class ProposalConsentService:
                     p.request.status = ExchangeRequestStatus.OPEN
                     p.request.save(update_fields=["status", "updated_at"])
 
+                AuditLogger.log_event(
+                    action=AuditAction.STUDENT_DECLINED,
+                    actor=student,
+                    target_instance=proposal,
+                    changes={"participant_id": str(participant.id)}
+                )
+
             elif decision_upper == ParticipantDecision.ACCEPT:
                 # 1. Record participant acceptance
                 participant.decision = ParticipantDecision.ACCEPT
                 participant.decided_at = timezone.now()
                 participant.save(update_fields=["decision", "decided_at", "updated_at"])
+
+                AuditLogger.log_event(
+                    action=AuditAction.STUDENT_ACCEPTED,
+                    actor=student,
+                    target_instance=proposal,
+                    changes={"participant_id": str(participant.id)}
+                )
 
                 # 2. Check for 100% Unanimous Consensus across all participants
                 total_participants = proposal.participants.count()

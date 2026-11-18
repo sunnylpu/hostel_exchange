@@ -11,6 +11,8 @@ from apps.exchanges.models import (
 )
 from apps.transfers.models import TransferRecord
 from apps.transfers.tasks import generate_transfer_pdf_task
+from apps.analytics.services.audit_service import AuditLogger
+from apps.analytics.models import AuditAction
 from apps.core.exceptions import (
     P04BaseException,
     ConcurrencyConflictException
@@ -135,6 +137,13 @@ class AtomicSwapExecutor:
                         transferred_at=now
                     )
                     created_records.append(record)
+
+                AuditLogger.log_event(
+                    action=AuditAction.SWAP_EXECUTED,
+                    actor=None,
+                    target_instance=proposal,
+                    changes={"transferred_records_count": len(created_records), "cycle_length": proposal.cycle_length}
+                )
 
         except ConcurrencyConflictException:
             # Atomic transaction rolled back cleanly. Now mark proposal INVALIDATED_CONFLICT in DB
