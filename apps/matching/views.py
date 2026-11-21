@@ -7,6 +7,7 @@ from apps.core.exceptions import MatchingTimeoutException
 
 class DetectCyclesView(views.APIView):
     permission_classes = [permissions.IsAuthenticated]
+    serializer_class = None
 
     @extend_schema(
         summary="Trigger multi-party cycle detection engine (Module M3)",

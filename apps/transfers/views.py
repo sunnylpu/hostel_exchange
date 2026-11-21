@@ -15,6 +15,7 @@ from apps.core.exceptions import (
 
 class ExecuteSwapView(views.APIView):
     permission_classes = [permissions.IsAuthenticated]
+    serializer_class = None
 
     @extend_schema(
         summary="Execute atomic deadlock-free bed rotation for an APPROVED proposal (Module M6)",

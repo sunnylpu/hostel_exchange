@@ -1,0 +1,877 @@
+openapi: 3.0.3
+info:
+  title: Hostel Room Exchange Platform (P04) API
+  version: 1.0.0
+  description: OpenAPI specification for multi-party hostel exchange and cycle detection
+    platform.
+paths:
+  /api/v1/analytics/audit-logs/:
+    get:
+      operationId: v1_analytics_audit_logs_list
+      summary: Query tamper-proof append-only audit trail logs (FR-07)
+      parameters:
+      - in: query
+        name: action
+        schema:
+          type: string
+        description: Filter by AuditAction code
+      - in: query
+        name: target_model
+        schema:
+          type: string
+        description: Filter by target model name
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AuditEntry'
+          description: ''
+  /api/v1/analytics/cycles/:
+    get:
+      operationId: v1_analytics_cycles_retrieve
+      summary: Retrieve cycle length distribution statistics (2-way vs 3/4/5-way)
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Cycle distribution counts
+  /api/v1/analytics/demand-heatmap/:
+    get:
+      operationId: v1_analytics_demand_heatmap_retrieve
+      summary: Retrieve student demand heatmap across hostels and room categories
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Demand heatmap aggregation
+  /api/v1/analytics/export/p03/:
+    get:
+      operationId: v1_analytics_export_p03_retrieve
+      summary: Export demand feedback data for P03 Hostel Allocation algorithm
+      parameters:
+      - in: query
+        name: export_format
+        schema:
+          type: string
+        description: 'Export format: json or csv'
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Export payload (JSON or downloadable CSV)
+  /api/v1/analytics/overview/:
+    get:
+      operationId: v1_analytics_overview_retrieve
+      summary: Retrieve executive KPI overview (Module M7)
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Executive KPI summary metrics
+  /api/v1/analytics/warden-sla/:
+    get:
+      operationId: v1_analytics_warden_sla_retrieve
+      summary: Retrieve warden review turnaround SLA metrics
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Turnaround time statistics
+  /api/v1/approvals/{id}/action/:
+    post:
+      operationId: v1_approvals_action_create
+      summary: Approve or reject a swap proposal with mandatory remarks (Module M5)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WardenApprovalAction'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WardenApprovalAction'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WardenApprovalAction'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Proposal review action processed successfully
+        '400':
+          description: Validation error / Missing remarks
+        '403':
+          description: 'Forbidden: Scope or authority mismatch'
+        '422':
+          description: 'Unprocessable: Pre-approval ERP hold failed'
+  /api/v1/approvals/queue/:
+    get:
+      operationId: v1_approvals_queue_list
+      summary: List proposals pending administrative review scoped by warden assignment
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ExchangeProposal'
+          description: ''
+  /api/v1/matching/detect/:
+    post:
+      operationId: v1_matching_detect_create
+      summary: Trigger multi-party cycle detection engine (Module M3)
+      parameters:
+      - in: query
+        name: auto_lock
+        schema:
+          type: boolean
+        description: Automatically lock top candidate cycles into proposals
+      - in: query
+        name: max_chain_length
+        schema:
+          type: integer
+        description: Maximum cycle length (2 to 5)
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Cycle detection results
+        '504':
+          description: Cycle search timed out (> 5s)
+  /api/v1/proposals/{id}/decision/:
+    post:
+      operationId: v1_proposals_decision_create
+      summary: Submit student decision (ACCEPT or DECLINE) for a proposal (Module
+        M4)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                decision:
+                  type: string
+                  enum:
+                  - ACCEPT
+                  - DECLINE
+              required:
+              - decision
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExchangeProposal'
+          description: ''
+        '400':
+          description: Bad Request / Invalid decision
+        '403':
+          description: 'Forbidden: User not a participant'
+        '410':
+          description: 'Gone: Proposal has expired'
+  /api/v1/proposals/me/:
+    get:
+      operationId: v1_proposals_me_list
+      summary: List exchange proposals involving the authenticated student
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ExchangeProposal'
+          description: ''
+  /api/v1/requests/:
+    get:
+      operationId: v1_requests_list
+      summary: List user's exchange requests or all requests for staff
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ExchangeRequest'
+          description: ''
+    post:
+      operationId: v1_requests_create
+      summary: Submit a new exchange request (Module M1)
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExchangeRequestCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ExchangeRequestCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ExchangeRequestCreate'
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExchangeRequest'
+          description: ''
+        '400':
+          description: Bad request
+        '409':
+          description: 'Conflict: Active request already exists'
+        '422':
+          description: Policy violation / student ineligible
+  /api/v1/requests/{id}/:
+    get:
+      operationId: v1_requests_retrieve
+      summary: Retrieve specific exchange request details
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExchangeRequest'
+          description: ''
+        '404':
+          description: Not found
+    put:
+      operationId: v1_requests_update
+      summary: Modify open exchange request preferences
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExchangeRequestCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ExchangeRequestCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ExchangeRequestCreate'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExchangeRequest'
+          description: ''
+        '400':
+          description: Modification error
+        '422':
+          description: Policy violation
+    delete:
+      operationId: v1_requests_destroy
+      summary: Withdraw an open exchange request
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExchangeRequest'
+          description: ''
+        '400':
+          description: Withdrawal failed
+  /api/v1/requests/me/:
+    get:
+      operationId: v1_requests_me_retrieve
+      summary: Retrieve student's currently active exchange request
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExchangeRequest'
+          description: ''
+        '404':
+          description: No active request
+  /api/v1/transfers/execute/{id}/:
+    post:
+      operationId: v1_transfers_execute_create
+      summary: Execute atomic deadlock-free bed rotation for an APPROVED proposal
+        (Module M6)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: Atomic swap successfully committed
+        '400':
+          description: Proposal not in APPROVED status
+        '409':
+          description: 'Conflict: Preconditions failed, 100% atomic rollback'
+  /api/v1/transfers/records/{id}/pdf/:
+    get:
+      operationId: v1_transfers_records_pdf_retrieve
+      summary: Download or stream official PDF room transfer certificate
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: PDF binary stream
+  /api/v1/transfers/records/me/:
+    get:
+      operationId: v1_transfers_records_me_list
+      summary: List official bed transfer records for authenticated student
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TransferRecord'
+          description: ''
+components:
+  schemas:
+    ActionEnum:
+      enum:
+      - REQUEST_CREATED
+      - REQUEST_MODIFIED
+      - REQUEST_WITHDRAWN
+      - PROPOSAL_DETECTED
+      - STUDENT_ACCEPTED
+      - STUDENT_DECLINED
+      - PROPOSAL_EXPIRED
+      - WARDEN_APPROVED
+      - WARDEN_REJECTED
+      - SWAP_EXECUTED
+      type: string
+      description: |-
+        * `REQUEST_CREATED` - Exchange Request Created
+        * `REQUEST_MODIFIED` - Exchange Request Modified
+        * `REQUEST_WITHDRAWN` - Exchange Request Withdrawn
+        * `PROPOSAL_DETECTED` - Cycle Proposal Detected & Locked
+        * `STUDENT_ACCEPTED` - Proposal Accepted by Participant
+        * `STUDENT_DECLINED` - Proposal Declined by Participant
+        * `PROPOSAL_EXPIRED` - Proposal Expired by Sweeper
+        * `WARDEN_APPROVED` - Proposal Approved by Authority
+        * `WARDEN_REJECTED` - Proposal Rejected by Authority
+        * `SWAP_EXECUTED` - Atomic Bed Rotation Committed
+    AuditEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        institution_id:
+          type: string
+          readOnly: true
+          description: Unique identifier for the institution (e.g. LPU_MAIN)
+        actor:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        actor_username:
+          type: string
+          readOnly: true
+        actor_role:
+          type: string
+          readOnly: true
+        action:
+          allOf:
+          - $ref: '#/components/schemas/ActionEnum'
+          readOnly: true
+        target_model:
+          type: string
+          readOnly: true
+        target_id:
+          type: string
+          readOnly: true
+        changes_payload:
+          readOnly: true
+          description: Sanitized audit parameters compliant with DPDP Act 2023 (zero
+            PII)
+        client_ip:
+          type: string
+          readOnly: true
+          nullable: true
+        recorded_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - action
+      - actor
+      - actor_role
+      - actor_username
+      - changes_payload
+      - client_ip
+      - id
+      - institution_id
+      - recorded_at
+      - target_id
+      - target_model
+    BedBrief:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        bed_code:
+          type: string
+          description: e.g. Bed A, Bed B
+          maxLength: 16
+        hostel_name:
+          type: string
+          readOnly: true
+        hostel_code:
+          type: string
+          readOnly: true
+        block_name:
+          type: string
+          readOnly: true
+        room_number:
+          type: string
+          readOnly: true
+        room_category:
+          type: string
+          readOnly: true
+      required:
+      - bed_code
+      - block_name
+      - hostel_code
+      - hostel_name
+      - id
+      - room_category
+      - room_number
+    ExchangeProposal:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        cycle_length:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          description: Length of rotation cycle (2 for direct swap, 3 to 5 for rotation
+            chain)
+        status:
+          $ref: '#/components/schemas/ExchangeProposalStatusEnum'
+        score:
+          type: number
+          format: double
+          description: Ranking heuristic score (Match Quality + FIFO Age - Length
+            Penalty)
+        expires_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        participants:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProposalParticipant'
+          readOnly: true
+      required:
+      - created_at
+      - cycle_length
+      - expires_at
+      - id
+      - participants
+    ExchangeProposalStatusEnum:
+      enum:
+      - PENDING_ACCEPTANCE
+      - PENDING_WARDEN_APPROVAL
+      - APPROVED
+      - REJECTED_BY_PARTICIPANT
+      - REJECTED_BY_AUTHORITY
+      - EXPIRED
+      - EXECUTED
+      - INVALIDATED_CONFLICT
+      type: string
+      description: |-
+        * `PENDING_ACCEPTANCE` - Pending Participant Voting
+        * `PENDING_WARDEN_APPROVAL` - Unanimously Accepted - Pending Warden Approval
+        * `APPROVED` - Approved by Warden Authority
+        * `REJECTED_BY_PARTICIPANT` - Rejected by a Participant
+        * `REJECTED_BY_AUTHORITY` - Rejected by Warden Authority
+        * `EXPIRED` - Expired Before Consensus
+        * `EXECUTED` - Atomically Executed
+        * `INVALIDATED_CONFLICT` - Invalidated due to Concurrent Conflict
+    ExchangeRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        student:
+          type: string
+          format: uuid
+          readOnly: true
+        student_username:
+          type: string
+          readOnly: true
+        student_registration_number:
+          type: string
+          readOnly: true
+        current_bed:
+          type: string
+          format: uuid
+          readOnly: true
+        current_bed_detail:
+          allOf:
+          - $ref: '#/components/schemas/BedBrief'
+          readOnly: true
+        target_hostel_ids:
+          description: Target hostel UUID strings or codes (empty for any hostel)
+        target_room_types:
+          description: Target RoomCategory codes (empty for any category)
+        specific_target_room:
+          type: string
+          format: uuid
+          nullable: true
+          description: Optional specific room requested
+        reason_category:
+          $ref: '#/components/schemas/ReasonCategoryEnum'
+        notes:
+          type: string
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ExchangeRequestStatusEnum'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - current_bed
+      - current_bed_detail
+      - id
+      - status
+      - student
+      - student_registration_number
+      - student_username
+      - updated_at
+    ExchangeRequestCreate:
+      type: object
+      properties:
+        target_hostel_ids:
+          type: array
+          items:
+            type: string
+        target_room_types:
+          type: array
+          items:
+            type: string
+        specific_target_room_id:
+          type: string
+          nullable: true
+        reason_category:
+          type: string
+          default: PERSONAL
+        notes:
+          type: string
+          default: ''
+    ExchangeRequestStatusEnum:
+      enum:
+      - OPEN
+      - LOCKED_IN_PROPOSAL
+      - COMPLETED
+      - WITHDRAWN
+      - EXPIRED
+      - CANCELLED_ADMIN
+      type: string
+      description: |-
+        * `OPEN` - Open for Matching
+        * `LOCKED_IN_PROPOSAL` - Locked in Active Proposal
+        * `COMPLETED` - Successfully Swapped
+        * `WITHDRAWN` - Withdrawn by Student
+        * `EXPIRED` - Expired by System Sweeper
+        * `CANCELLED_ADMIN` - Cancelled by Hostel Administration
+    ProposalParticipant:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        rotation_order:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          description: Order in the directed rotation cycle (1 to cycle_length)
+        student:
+          type: string
+          format: uuid
+        student_username:
+          type: string
+          readOnly: true
+        from_bed:
+          type: string
+          format: uuid
+        from_bed_detail:
+          allOf:
+          - $ref: '#/components/schemas/BedBrief'
+          readOnly: true
+        to_bed:
+          type: string
+          format: uuid
+        to_bed_detail:
+          allOf:
+          - $ref: '#/components/schemas/BedBrief'
+          readOnly: true
+        decision:
+          $ref: '#/components/schemas/ProposalParticipantDecisionEnum'
+        decided_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - from_bed
+      - from_bed_detail
+      - id
+      - rotation_order
+      - student
+      - student_username
+      - to_bed
+      - to_bed_detail
+    ProposalParticipantDecisionEnum:
+      enum:
+      - PENDING
+      - ACCEPT
+      - DECLINE
+      type: string
+      description: |-
+        * `PENDING` - Pending Decision
+        * `ACCEPT` - Accepted Swap
+        * `DECLINE` - Declined Swap
+    ReasonCategoryEnum:
+      enum:
+      - MEDICAL
+      - ACADEMIC
+      - ROOMMATE_CONFLICT
+      - FINANCIAL
+      - PERSONAL
+      - OTHER
+      type: string
+      description: |-
+        * `MEDICAL` - Medical / Health Condition
+        * `ACADEMIC` - Academic / Study Schedule
+        * `ROOMMATE_CONFLICT` - Roommate Compatibility
+        * `FINANCIAL` - Financial / Room Tier Adjustment
+        * `PERSONAL` - Personal / Family Grounds
+        * `OTHER` - Other Institutional Reason
+    TransferRecord:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        proposal:
+          type: string
+          format: uuid
+          readOnly: true
+        student:
+          type: string
+          format: uuid
+          readOnly: true
+        student_username:
+          type: string
+          readOnly: true
+        student_registration_number:
+          type: string
+          readOnly: true
+        old_bed:
+          type: string
+          format: uuid
+          readOnly: true
+        old_bed_detail:
+          allOf:
+          - $ref: '#/components/schemas/BedBrief'
+          readOnly: true
+        new_bed:
+          type: string
+          format: uuid
+          readOnly: true
+        new_bed_detail:
+          allOf:
+          - $ref: '#/components/schemas/BedBrief'
+          readOnly: true
+        transferred_at:
+          type: string
+          format: date-time
+          readOnly: true
+        verification_hash:
+          type: string
+          readOnly: true
+          description: Cryptographic SHA-256 verification hash of transfer parameters
+        pdf_letter_file:
+          type: string
+          format: uri
+          nullable: true
+          readOnly: true
+          description: Path to generated official PDF transfer letter
+        pdf_download_url:
+          type: string
+          nullable: true
+          readOnly: true
+      required:
+      - id
+      - new_bed
+      - new_bed_detail
+      - old_bed
+      - old_bed_detail
+      - pdf_download_url
+      - pdf_letter_file
+      - proposal
+      - student
+      - student_registration_number
+      - student_username
+      - transferred_at
+      - verification_hash
+    WardenApprovalAction:
+      type: object
+      properties:
+        decision:
+          $ref: '#/components/schemas/WardenApprovalActionDecisionEnum'
+        remarks:
+          type: string
+          description: Mandatory written remarks justifying decision
+          minLength: 5
+      required:
+      - decision
+      - remarks
+    WardenApprovalActionDecisionEnum:
+      enum:
+      - APPROVE
+      - REJECT
+      type: string
+      description: |-
+        * `APPROVE` - APPROVE
+        * `REJECT` - REJECT
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid

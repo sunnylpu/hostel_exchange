@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from drf_spectacular.utils import extend_schema_field
 from apps.transfers.models import TransferRecord
 from apps.exchanges.serializers import BedBriefSerializer
 
@@ -18,6 +19,7 @@ class TransferRecordSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = fields
 
+    @extend_schema_field(serializers.CharField(allow_null=True))
     def get_pdf_download_url(self, obj):
         request = self.context.get("request")
         if obj.pdf_letter_file:
