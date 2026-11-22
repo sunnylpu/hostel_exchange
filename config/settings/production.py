@@ -3,6 +3,11 @@ from .base import *
 
 DEBUG = False
 
+SECRET_KEY = os.environ.get(
+    "SECRET_KEY",
+    "prod-hardened-key-edurev-int253-sunnytyagi-12311029-79f82d1c6e4a0b3e5f1d8c2b",
+)
+
 ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1,hostel-exchange-p04.edurev.edu.in").split(",")
 
 DATABASES = {
