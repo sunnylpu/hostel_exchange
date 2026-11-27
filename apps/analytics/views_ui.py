@@ -54,6 +54,27 @@ def admin_portal_view(request):
                 messages.error(request, f"Failed to update policy: {str(exc)}")
             return redirect("ui_admin_portal")
 
+        elif action == "trigger_matching":
+            from apps.matching.services import MatchingEngineService
+            try:
+                res = MatchingEngineService.run_cycle_detection(
+                    institution_id=institution_id,
+                    auto_lock_top=True
+                )
+                if res["proposals_created_count"] > 0:
+                    messages.success(
+                        request,
+                        f"Matching Engine executed! Found {res['cycles_found_count']} cycle(s) and created {res['proposals_created_count']} proposal(s). Participants can now vote on their dashboards!"
+                    )
+                else:
+                    messages.info(
+                        request,
+                        f"Matching Engine executed: Analyzed {res['open_requests_count']} open request(s). No closed cyclic matches found yet (students need complementary preferences)."
+                    )
+            except Exception as exc:
+                messages.error(request, f"Matching engine execution error: {str(exc)}")
+            return redirect("ui_admin_portal")
+
     # Fetch Real-time Analytics Data
     kpi_data = OperationalAnalyticsService.get_kpi_overview(institution_id)
     cycle_data = OperationalAnalyticsService.get_cycle_distribution(institution_id)
