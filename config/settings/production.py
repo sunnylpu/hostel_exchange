@@ -30,7 +30,7 @@ if db_url:
             "PORT": str(parsed.port or 5432),
         }
     }
-elif os.environ.get("POSTGRES_HOST"):
+elif os.environ.get("POSTGRES_HOST") and (not os.environ.get("VERCEL") or os.environ.get("POSTGRES_HOST") not in ["db", "localhost", "127.0.0.1"]):
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
