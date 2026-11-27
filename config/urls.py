@@ -1,6 +1,5 @@
 from django.contrib import admin
 from django.urls import path, include
-from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView, SpectacularSwaggerView
 from apps.core.views import health_check, readiness_check
 from apps.accounts.views import root_redirect_view
 from apps.exchanges.views_ui import student_dashboard_view
@@ -28,9 +27,4 @@ urlpatterns = [
     path("api/v1/approvals/", include("apps.approvals.urls")),
     path("api/v1/transfers/", include("apps.transfers.urls")),
     path("api/v1/analytics/", include("apps.analytics.urls")),
-
-    # API Documentation (OpenAPI 3)
-    path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
-    path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
-    path("api/redoc/", SpectacularRedocView.as_view(url_name="schema"), name="redoc"),
 ]

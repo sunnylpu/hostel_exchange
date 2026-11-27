@@ -25,7 +25,6 @@ flowchart TD
 - **Web App**: `http://localhost:8000/`
 - **Liveness Probe**: `http://localhost:8000/health` (HTTP 200 `{"status": "healthy"}`)
 - **Readiness Probe**: `http://localhost:8000/ready` (HTTP 200 `{"status": "ready", "database": "connected", "cache": "connected"}`)
-- **OpenAPI 3.0 Swagger UI**: `http://localhost:8000/api/docs/`
 - **MinIO Console**: `http://localhost:9001/` (User: `minioadmin` / Pass: `minioadmin123`)
 
 ---

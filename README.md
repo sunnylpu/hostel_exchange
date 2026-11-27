@@ -128,7 +128,6 @@ docker-compose ps
 
 Services will be running at:
 - **Web App**: `http://localhost:8000/`
-- **OpenAPI 3.0 Documentation**: `http://localhost:8000/api/docs/`
 - **MinIO Object Storage Console**: `http://localhost:9001/`
 
 ---
