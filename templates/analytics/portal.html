@@ -23,11 +23,11 @@
 
         <!-- P03 Export Buttons -->
         <div class="flex flex-wrap items-center gap-2">
-            <a href="/api/v1/analytics/export/demand-matrix/?export_format=json" target="_blank"
+            <a href="{% url 'analytics_export_p03' %}?export_format=json" target="_blank"
                class="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-bold transition-colors">
                 <span>📥 Export P03 JSON</span>
             </a>
-            <a href="/api/v1/analytics/export/demand-matrix/?export_format=csv" target="_blank"
+            <a href="{% url 'analytics_export_p03' %}?export_format=csv" target="_blank"
                class="inline-flex items-center gap-1.5 px-3 py-2 bg-brand-700 hover:bg-brand-800 text-white rounded-lg text-xs font-bold transition-colors shadow-xs">
                 <span>📊 Export P03 CSV</span>
             </a>
